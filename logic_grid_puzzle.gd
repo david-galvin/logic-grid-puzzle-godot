@@ -134,17 +134,20 @@ func get_times():
 
 func _recursive_solution_scan_new(cat1: int, cat2: int) -> void:
 	_set_cat_combos_scanned_to_false()
-	var cat_to_is_scanned: Dictionary = _scan_puzzle_solutions_for_implied_information([]) 
-	if _cat_count == 3 or _cat_count == cat_to_is_scanned.size():
-		return
-	_set_cat_combos_scanned_to_true(cat_to_is_scanned.keys())
-	var max_cats_to_scan_at_once: int = cat_to_is_scanned.size()
+	var scanned_cat_groups: Array = _scan_puzzle_solutions_for_implied_information([])
+	var max_cats_to_scan_at_once: int = 0
+	for cat_group in scanned_cat_groups:
+		if cat_group.size() == _cat_count:
+			return
+		max_cats_to_scan_at_once += cat_group.size()
+		_set_cat_combos_scanned_to_true(cat_group)
+	max_cats_to_scan_at_once = int(min(max_cats_to_scan_at_once, _cat_count - 1))
 	for size in range(max_cats_to_scan_at_once, 2, -1):
 		for cat_combo in _size_to_cat_combos_to_is_scanned[size]:
 			if not _size_to_cat_combos_to_is_scanned[size][cat_combo]:
 				if (cat_combo.has(cat1) and cat_combo.has(cat2)) or cat1 == -1:
-					cat_to_is_scanned = _scan_puzzle_solutions_for_implied_information(cat_combo)
-				_set_cat_combos_scanned_to_true(cat_to_is_scanned.keys())
+					for cat_group in _scan_puzzle_solutions_for_implied_information(cat_combo):
+						_set_cat_combos_scanned_to_true(cat_group)
 
 
 func _set_rank_to_inverse_rank():
@@ -277,7 +280,7 @@ func _scan_puzzle_is_a_solution_possible(operations_size: int) -> bool:
 	return true
 
 
-func _scan_puzzle_solutions_for_implied_information(cats_to_scan: Array = []) -> Dictionary:
+func _scan_puzzle_solutions_for_implied_information(cats_to_scan: Array = []) -> Array:
 	
 	var scannable_grids: Array = _get_scannable_grids(cats_to_scan)
 	var operations: Array = get_scan_operations(scannable_grids)
@@ -285,17 +288,11 @@ func _scan_puzzle_solutions_for_implied_information(cats_to_scan: Array = []) ->
 	for grid in scannable_grids:
 		number_of_solutions *= grid.solutions_bitset.cardinality()
 		
-	var cat_to_is_scanned: Dictionary = {}
-	
 	if number_of_solutions == 0:
-		return cat_to_is_scanned
+		return []
 	
 	if not _scan_puzzle_is_a_solution_possible(operations.size()):
-		return cat_to_is_scanned
-	
-	for grid in scannable_grids:
-		cat_to_is_scanned[grid.cat1] = true
-		cat_to_is_scanned[grid.cat2] = true
+		return []
 
 	# we'll use the same indexing for the solution as for the grids.
 	var grid_solutions_bitsets: Array = []
@@ -342,7 +339,24 @@ func _scan_puzzle_solutions_for_implied_information(cats_to_scan: Array = []) ->
 	for grid_id in _grids.size():
 		if grid_id_to_has_data.has(grid_id):
 			_grids[grid_id].merge_solutions_from_grid_trio(grid_solutions_bitsets[grid_id])
-	return cat_to_is_scanned
+	return _get_connected_cat_groups(scannable_grids)
+
+
+# Categories are only scanned together if a chain of scanned grids links them.
+# Returns one array of categories per linked group.
+func _get_connected_cat_groups(scanned_grids: Array) -> Array:
+	var cat_to_group: Dictionary = {}
+	for grid in scanned_grids:
+		var group1: Array = cat_to_group.get(grid.cat1, [grid.cat1])
+		var group2: Array = cat_to_group.get(grid.cat2, [grid.cat2])
+		var merged_group: Array = group1 + group2
+		for cat in merged_group:
+			cat_to_group[cat] = merged_group
+	var cat_groups: Array = []
+	for cat in cat_to_group:
+		if cat_to_group[cat][0] == cat:
+			cat_groups.append(cat_to_group[cat])
+	return cat_groups
 
 
 func _scan_and_return_post_scan_grid_ranks_sets(scan_params) -> Array:
@@ -450,6 +464,9 @@ func _set_cat_combos_scanned_to_false() -> void:
 
 
 func _set_cat_combos_scanned_to_true(cats: Array) -> void:
-	for size in range(3, cats.size()):
-		for cat_combo in Math.get_subsets(Array(range(_cat_count)), size):
+	# Combos are keyed by their categories in ascending order.
+	var sorted_cats: Array = cats.duplicate()
+	sorted_cats.sort()
+	for size in range(3, min(sorted_cats.size(), _cat_count - 1) + 1):
+		for cat_combo in Math.get_subsets(sorted_cats, size):
 			_size_to_cat_combos_to_is_scanned[size][cat_combo] = true

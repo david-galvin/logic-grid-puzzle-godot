@@ -421,6 +421,34 @@ class TestLogicGridPuzzle:
 		assert_true(all_true)
 		gut.p(str(_lp))
 
+
+	func test_implied_values_when_scanned_grids_are_not_linked():
+		# With this many possible solutions, only some grids can be scanned at
+		# once, and those grids may not all be linked to each other. Categories
+		# from separate groups must still be scanned together afterwards.
+		_cat_count = 5
+		_cat_size = 5
+		_lp = LogicGridPuzzle.new(_cat_count, _cat_size)
+		_lp.set_grid_cell(2, 4, 0, 0, false)
+		_lp.set_grid_cell(1, 4, 0, 1, false)
+		_lp.set_grid_cell(1, 1, 0, 2, false)
+		_lp.set_grid_cell(2, 4, 0, 3, false)
+		_lp.set_grid_cell(4, 2, 0, 1, false)
+		_lp.set_grid_cell(4, 2, 3, 4, false)
+		_lp.set_grid_cell(4, 2, 3, 2, false)
+		_lp.set_grid_cell(2, 4, 0, 4, false)
+		_lp.set_grid_cell(4, 2, 3, 1, false)
+		_lp.set_grid_cell(1, 4, 0, 2, false)
+		_lp.set_grid_cell(2, 3, 0, 0, false)
+		_lp.set_grid_cell(1, 3, 0, 0, false)
+		_lp.set_grid_cell(1, 2, 0, 0, false)
+		_lp.set_grid_cell(1, 1, 0, 0, false)
+		_lp.set_grid_cell(4, 2, 3, 0, false)
+		# (4,2) == (3,3) and (4,2) != (0,1), so (3,3) != (0,1)
+		assert_eq(_lp.read_grid_cell(4, 2, 3, 3), GridCellState.TRUE)
+		assert_eq(_lp.read_grid_cell(3, 3, 0, 1), GridCellState.FALSE)
+
+
 	func test_random_puzzles():
 		_cat_count = 5
 		_cat_size = 5
