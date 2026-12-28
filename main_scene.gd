@@ -361,12 +361,10 @@ func _build_main_grid():
 				for side_elt in range(_cat_size):
 					for top_elt in range(_cat_size):
 						var button := EventButton.new(side_cat, side_elt, top_cat, top_elt)
-						var x_move := Move.new(side_cat, side_elt, top_cat, top_elt, false)
-						var o_move := Move.new(side_cat, side_elt, top_cat, top_elt, true)
-						button.connect("left_click", self, "_enter_move", [x_move])
-						button.connect("right_click", self, "_enter_move", [o_move])
-						button.connect("undo_left_click", self, "_undo_move", [x_move])
-						button.connect("undo_right_click", self, "_undo_move", [o_move])
+						button.connect("left_click", self, "_enter_move", [button.x_move])
+						button.connect("right_click", self, "_enter_move", [button.o_move])
+						button.connect("undo_left_click", self, "_undo_move", [button.x_move])
+						button.connect("undo_right_click", self, "_undo_move", [button.o_move])
 						button.size_flags_horizontal = Button.SIZE_EXPAND_FILL
 						button.size_flags_vertical = Button.SIZE_EXPAND_FILL
 						button.button_mask = BUTTON_MASK_LEFT | BUTTON_MASK_RIGHT
@@ -407,7 +405,11 @@ func _set_default_label_colors():
 
 
 func _update_grid_buttons():
+	var user_moves: Dictionary = {}
+	for move in _lp.get_moves():
+		user_moves[move] = true
 	for button in _grid_buttons:
+		button.set_by_user = user_moves.has(button.x_move) or user_moves.has(button.o_move)
 		var cell = _lp.read_grid_cell(button.side_cat, button.side_elt, \
 				button.top_cat, button.top_elt)
 		match cell:
@@ -442,7 +444,6 @@ func _update_grid_buttons():
 				button.text = ""
 				_set_default_button_color(button)
 				button.disabled = false
-				button.set_by_user = false
 			GRID_CELL_STATE.UNSOLVABLE:
 				button.text = "?"
 				_set_default_button_color(button)

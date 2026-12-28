@@ -79,6 +79,10 @@ func apply_move(move: Move) -> void:
 	set_grid_cell(move.cat1, move.elt1, move.cat2, move.elt2, move.target_state)
 
 
+func get_moves() -> Array:
+	return _moves.duplicate()
+
+
 func undo_last_move() -> void:
 	if not _moves.empty():
 		var move_to_undo: Move = _moves[-1]
