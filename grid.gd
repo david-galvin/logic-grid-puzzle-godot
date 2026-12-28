@@ -85,8 +85,10 @@ func read_cell(row: int, col: int) -> int:
 	return GridCellState.UNSOLVABLE
 
 
-func merge_solutions_from_grid_trio(calculated_possible_solutions: BitSet) -> void:
-	solutions_bitset.bitwise_and(calculated_possible_solutions)
+# cells: an array of [row, col] pairs which can't be true
+func rule_out_cells(cells: Array) -> void:
+	for cell in cells:
+		solutions_bitset.bitwise_and_not(_bit_mask.get_true_bit_mask(cell[0], cell[1]))
 	_update_solved_status()
 	_update_grid_cell_matrix()
 
