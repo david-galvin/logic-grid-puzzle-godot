@@ -28,6 +28,22 @@ func _init():
 	OS.set_window_maximized(true)
 
 
+func _ready():
+	if not SolutionFinder.new(2, 2).is_native():
+		_show_slow_solver_warning()
+
+
+# Without the native library, everything still works, but large puzzles are slow.
+func _show_slow_solver_warning():
+	var text: String = "Slow mode: the fast solver couldn't be loaded, so large puzzles may take a while."
+	push_warning(text)
+	var label := Label.new()
+	label.name = "SlowSolverWarning"
+	label.text = text
+	label.add_color_override("font_color", Color(1, 0.75, 0.3))
+	get_node("MenuToolbar/HBoxContainer").add_child(label)
+
+
 func _clear_all():
 	_hbox_top_cats.free()
 	_hbox_side_cats.free()
