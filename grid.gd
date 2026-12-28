@@ -18,6 +18,7 @@ var _is_solved := false
 var _is_solvable := true
 var _grid_cell_matrix := []
 var _unsolved_cells := []
+var _saved_state = null # the last result of get_state(), if still up to date
 
 
 func _init(my_dimension: int, my_bit_mask: BitMask, my_cat1 := 0, my_cat2 := 0, my_id := 0) -> void:
@@ -85,8 +86,11 @@ func read_cell(row: int, col: int) -> int:
 	return GridCellState.UNSOLVABLE
 
 
-func merge_solutions_from_grid_trio(calculated_possible_solutions: BitSet) -> void:
-	solutions_bitset.bitwise_and(calculated_possible_solutions)
+# cells: an array of [row, col] pairs which can't be true
+func rule_out_cells(cells: Array) -> void:
+	_saved_state = null
+	for cell in cells:
+		solutions_bitset.bitwise_and_not(_bit_mask.get_true_bit_mask(cell[0], cell[1]))
 	_update_solved_status()
 	_update_grid_cell_matrix()
 
@@ -100,13 +104,44 @@ func is_solvable() -> bool:
 
 
 func set_cell(row: int, col: int, are_equal: bool) -> void:
-	var true_bit_mask: BitSet = _bit_mask.get_true_bit_mask(row, col)
-	if(are_equal):
-		solutions_bitset.bitwise_and(true_bit_mask)
-	else:
-		solutions_bitset.bitwise_and_not(true_bit_mask)
+	set_cells([[row, col, are_equal]])
+
+
+# cells: an array of [row, col, are_equal]
+func set_cells(cells: Array) -> void:
+	_saved_state = null
+	for cell in cells:
+		var true_bit_mask: BitSet = _bit_mask.get_true_bit_mask(cell[0], cell[1])
+		if cell[2]:
+			solutions_bitset.bitwise_and(true_bit_mask)
+		else:
+			solutions_bitset.bitwise_and_not(true_bit_mask)
 	_update_solved_status()
 	_update_grid_cell_matrix()
+
+
+# The result must not be modified. As long as the grid doesn't change, this keeps
+# returning the same object, so saving the same state many times costs no memory.
+func get_state() -> Array:
+	if _saved_state == null:
+		_saved_state = [solutions_bitset.get_words(), _grid_cell_matrix.duplicate(true), \
+				count_of_true_cells, count_of_false_cells, _is_solved, _is_solvable]
+	return _saved_state
+
+
+func set_state(state: Array) -> void:
+	solutions_bitset.set_words(state[0])
+	_grid_cell_matrix = state[1].duplicate(true)
+	count_of_true_cells = state[2]
+	count_of_false_cells = state[3]
+	_is_solved = state[4]
+	_is_solvable = state[5]
+	_saved_state = state
+	_unsolved_cells = []
+	for row in range(_dimension):
+		for col in range(_dimension):
+			if _grid_cell_matrix[row][col] == GridCellState.UNKNOWN:
+				_unsolved_cells.append([row, col])
 
 
 func get_row_str(row: int) -> String:

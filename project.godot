@@ -80,6 +80,11 @@ _global_script_classes=[ {
 "path": "res://scan_operation.gd"
 }, {
 "base": "Reference",
+"class": "SolutionFinder",
+"language": "GDScript",
+"path": "res://solution_finder.gd"
+}, {
+"base": "Reference",
 "class": "TimerDict",
 "language": "GDScript",
 "path": "res://timer_dict.gd"
@@ -99,6 +104,7 @@ _global_script_class_icons={
 "PermutationTools": "",
 "PoolIntMatrix": "",
 "ScanOperation": "",
+"SolutionFinder": "",
 "TimerDict": ""
 }
 

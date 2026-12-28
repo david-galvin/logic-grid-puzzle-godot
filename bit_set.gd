@@ -64,6 +64,15 @@ func set_in_range(start: int, stop: int, val: bool) -> void:
 			_words[word_id] &= (_ALL_SET_BITS ^ bitmask)
 
 
+func get_words() -> Array:
+	return _words.duplicate()
+
+
+func set_words(words: Array) -> void:
+	_have_bits_changed = true
+	_words = words.duplicate()
+
+
 func bitwise_and(other_bit_set: BitSet) -> void:
 	_have_bits_changed = true
 	for i in range(_num_words):
