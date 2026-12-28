@@ -95,6 +95,8 @@ func is_native() -> bool:
 
 # Returns null if there is no native library for this platform.
 func _get_native_search() -> Reference:
+	if not ResourceLoader.exists(_NATIVE_SEARCH_PATH):
+		return null
 	var script: NativeScript = load(_NATIVE_SEARCH_PATH) as NativeScript
 	if script == null or script.library == null:
 		return null
@@ -145,6 +147,18 @@ func get_impossible_matches(can_match: Array) -> Array:
 						impossible_matches.append([elt1, other_elt])
 						_set_can_match(elt1, other_elt, false)
 	return impossible_matches
+
+
+# The result must not be modified.
+func get_solutions() -> Array:
+	return _solutions.duplicate()
+
+
+# Go back to an earlier situation. can_match is as it was after a call to
+# get_impossible_matches(), and all solutions must be valid for it.
+func restore(can_match: Array, solutions: Array) -> void:
+	var _broken_solutions: Array = _update_compatible(can_match)
+	_solutions = solutions.duplicate()
 
 
 # Returns the solutions which aren't valid any more, each with the pair that

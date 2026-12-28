@@ -20,6 +20,9 @@ var _grids: Array
 var _unsolved_grids: Array
 var _moves: Array
 var _undone_moves: Array
+# For each move, the state of the puzzle just before it, including everything
+# which was implied by then. It's null if an earlier move has been undone since.
+var _states: Array
 var _solution_finder: SolutionFinder
 var _timer = TimerDict.new()
 
@@ -30,6 +33,7 @@ func _init(my_cat_count: int, my_cat_size: int) -> void:
 	_unsolved_grids = []
 	_moves = []
 	_undone_moves = []
+	_states = []
 	randomize()
 	_grids = _build_grids()
 	_solution_finder = SolutionFinder.new(_cat_count, _cat_size)
@@ -54,26 +58,25 @@ func read_grid_cell(cat1: int, elt1: int, cat2: int, elt2: int):
 
 
 func set_grid_cell(cat1: int, elt1: int, \
-		cat2: int, elt2: int, target_state: bool, is_undo: bool = false) -> void:
+		cat2: int, elt2: int, target_state: bool) -> void:
 	var grid: Grid = _get_grid(cat1, cat2)
 	if grid.is_solved():
 		push_error("Entering a move in a solved grid!")
 	if not grid.is_solvable():
 		push_error("Puzzle is unsolvable")
 	grid.set_cell(elt1, elt2, target_state)
-	if not is_undo:
-		_apply_implied_information()
+	_apply_implied_information()
 
 
 func print_grid_solutions_bitset(cat1: int, cat2: int) -> void:
 	print(str(_grids[_get_grid_index(cat1, cat2)].solutions_bitset))
 
 
-func apply_move(move: Move, is_undo = false) -> void:
-	if not is_undo:
-		_undone_moves = []
-		_moves.append(move)
-	set_grid_cell(move.cat1, move.elt1, move.cat2, move.elt2, move.target_state, is_undo)
+func apply_move(move: Move) -> void:
+	_undone_moves = []
+	_states.append(_get_state())
+	_moves.append(move)
+	set_grid_cell(move.cat1, move.elt1, move.cat2, move.elt2, move.target_state)
 
 
 func undo_last_move() -> void:
@@ -83,15 +86,24 @@ func undo_last_move() -> void:
 
 
 func undo_move(move_to_undo) -> void:
-	var _moves_new: Array
-	_grids = _build_grids()
-	for move in _moves:
-		if move != move_to_undo:
-			apply_move(move, true)
-			_moves_new.append(move)
-	_apply_implied_information()
+	var index: int = _moves.find(move_to_undo)
+	if index == -1:
+		push_error("Can't undo a move which hasn't been made")
+		return
+	# Go back to the last known state before the move. The first one is always
+	# known. If there are later moves, then enter those again.
+	var state_index: int = index
+	while _states[state_index] == null:
+		state_index -= 1
+	_restore_state(_states[state_index])
+	_moves.remove(index)
+	_states.remove(index + 1 if index + 1 < _states.size() else index)
+	for i in range(index + 1, _states.size()):
+		_states[i] = null
+	if state_index < _moves.size():
+		_enter_moves(_moves.slice(state_index, _moves.size() - 1))
+		_apply_implied_information()
 	_undone_moves.append(move_to_undo)
-	_moves = _moves_new
 
 
 func redo() -> void:
@@ -119,8 +131,35 @@ func get_times():
 	return str(_timer)
 
 
-# Rule out every match which isn't part of any solution to the whole puzzle.
-func _apply_implied_information() -> void:
+func _get_state() -> Array:
+	var grid_states: Array = []
+	for grid in _grids:
+		grid_states.append(grid.get_state())
+	return [grid_states, _solution_finder.get_solutions()]
+
+
+func _restore_state(state: Array) -> void:
+	for grid in _grids:
+		grid.set_state(state[0][grid.id])
+	_unsolved_grids = _grids.duplicate()
+	_solution_finder.restore(_get_can_match(), state[1])
+
+
+# Doesn't work out what the moves imply.
+func _enter_moves(moves: Array) -> void:
+	var grid_id_to_cells: Dictionary = {}
+	for move in moves:
+		var grid_id: int = _get_grid_index(move.cat1, move.cat2)
+		if not grid_id_to_cells.has(grid_id):
+			grid_id_to_cells[grid_id] = []
+		grid_id_to_cells[grid_id].append([move.elt1, move.elt2, move.target_state])
+	for grid_id in grid_id_to_cells:
+		_grids[grid_id].set_cells(grid_id_to_cells[grid_id])
+
+
+# Says for each pair of elements whether the grids allow them to be matched, in
+# the format of SolutionFinder.
+func _get_can_match() -> Array:
 	var can_match: Array = []
 	for elt1 in range(_cat_count * _cat_size):
 		var row: Array = []
@@ -132,9 +171,13 @@ func _apply_implied_information() -> void:
 				var cell: int = grid.read_cell(row, col)
 				can_match[grid.cat1 * _cat_size + row][grid.cat2 * _cat_size + col] = \
 						cell == GridCellState.TRUE or cell == GridCellState.UNKNOWN
+	return can_match
 
+
+# Rule out every match which isn't part of any solution to the whole puzzle.
+func _apply_implied_information() -> void:
 	var grid_id_to_impossible_cells: Dictionary = {}
-	for pair in _solution_finder.get_impossible_matches(can_match):
+	for pair in _solution_finder.get_impossible_matches(_get_can_match()):
 		var grid_id: int = _get_grid_index(pair[0] / _cat_size, pair[1] / _cat_size)
 		if not grid_id_to_impossible_cells.has(grid_id):
 			grid_id_to_impossible_cells[grid_id] = []

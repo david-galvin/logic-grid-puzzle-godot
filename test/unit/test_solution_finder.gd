@@ -56,6 +56,65 @@ class TestSolutionFinder:
 		assert_eq(str(lp), before)
 
 
+	# After each undo or redo, compare with a new puzzle with the same moves.
+	func test_undo_and_redo_match_a_new_puzzle():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1
+		var num_wrong: int = 0
+		for _puzzle in range(10):
+			var lp: LogicGridPuzzle = LogicGridPuzzle.new(CAT_COUNT, CAT_SIZE)
+			var moves: Array = []
+			var undone_moves: Array = []
+			for _step in range(40):
+				var action: int = rng.randi() % 6
+				if action == 0 and not moves.empty():
+					undone_moves.append(moves.pop_back())
+					lp.undo_last_move()
+				elif action == 1 and not moves.empty():
+					var move: Move = moves[rng.randi() % moves.size()]
+					moves.erase(move)
+					undone_moves.append(move)
+					lp.undo_move(move)
+				elif action == 2:
+					if not undone_moves.empty():
+						moves.append(undone_moves.pop_back())
+					lp.redo()
+				else:
+					# In this answer, elements match if they have the same number.
+					var cat1: int = rng.randi_range(1, CAT_COUNT - 1)
+					var cat2: int = rng.randi_range(0, cat1 - 1)
+					var elt1: int = rng.randi() % CAT_SIZE
+					var elt2: int = rng.randi() % CAT_SIZE
+					if lp.read_grid_cell(cat1, elt1, cat2, elt2) != GridCellState.UNKNOWN:
+						continue
+					var move: Move = Move.new(cat1, elt1, cat2, elt2, elt1 == elt2)
+					moves.append(move)
+					undone_moves = []
+					lp.apply_move(move)
+				var new_lp: LogicGridPuzzle = LogicGridPuzzle.new(CAT_COUNT, CAT_SIZE)
+				for move in moves:
+					new_lp.apply_move(move)
+				if str(lp) != str(new_lp) or lp.is_solved() != new_lp.is_solved():
+					num_wrong += 1
+		assert_eq(num_wrong, 0)
+
+
+	func test_undo_of_contradiction():
+		var moves: Array = [Move.new(1, 0, 0, 0, true), Move.new(2, 1, 0, 0, false), \
+				Move.new(2, 0, 0, 0, true), Move.new(2, 0, 1, 0, false)]
+		for undone_move in [moves[0], moves[2], moves[3]]:
+			var lp: LogicGridPuzzle = LogicGridPuzzle.new(CAT_COUNT, CAT_SIZE)
+			var expected_lp: LogicGridPuzzle = LogicGridPuzzle.new(CAT_COUNT, CAT_SIZE)
+			for move in moves:
+				lp.apply_move(move)
+				if move != undone_move:
+					expected_lp.apply_move(move)
+			assert_false(lp.is_solvable())
+			lp.undo_move(undone_move)
+			assert_true(lp.is_solvable())
+			assert_eq(str(lp), str(expected_lp))
+
+
 	func test_contradiction_is_unsolvable():
 		var lp: LogicGridPuzzle = LogicGridPuzzle.new(CAT_COUNT, CAT_SIZE)
 		lp.set_grid_cell(1, 0, 0, 0, true)
